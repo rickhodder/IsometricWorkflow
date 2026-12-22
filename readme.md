@@ -13,7 +13,7 @@ I've been thinking about a better way to show currently running agent workflows 
 So I asked Claude, 
 "Lately I have seen diagrams that show the layout of a floor from above and an angle with people and objects relating to each other - what would it take to do something like this"
 
-It told these were isometric diagrams and asked what I wanted to do with them.
+It told me these were isometric diagrams and asked what I wanted to do with it.
 
 I responded "Here's what I'm thinking - to show an AI workflow - with items handed off to other office sections - kind of a visualizer"
 
