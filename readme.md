@@ -6,7 +6,7 @@ I'm a big fan of Matt Maher (https://www.youtube.com/@MetalSole).
 
 In several of his videos he uses a style of diagram called an isometric diagram - he adds animation to show progress through a workflow.
 
-I didnt know they were called isometric diagrams, I just knew they were diagrams that looked like they were view from above, but at an angle.
+I didnt know they were called isometric diagrams, I just knew they were diagrams that looked like they were viewed from above, but at an angle.
 
 I've been thinking about a better way to show currently running agent workflows visually instead of scrolling text.
 
