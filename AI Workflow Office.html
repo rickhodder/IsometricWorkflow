@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI Workflow Office</title>
+<meta name="claude:search" content="An animated isometric office floor that shows an AI workflow, with work items handed from section to section. Press play, step through, or pick an item type to watch its route. The workflow shown is a made-up example.">
+<style>
+:root{--bg:#f5f3ee;--ink:#22252b;--mute:#666b75;--card:#fff;--line:#dcd8cf;--floor:#e9e5dc;--wall:#d3cec2}
+@media (prefers-color-scheme:dark){:root{--bg:#15171b;--ink:#eceae4;--mute:#9aa0ab;--card:#1e2126;--line:#343842;--floor:#23272e;--wall:#343a44}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:20px 14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{margin:0;font-size:22px}header p{margin:2px 0 12px;color:var(--mute)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+svg{width:100%;height:auto;display:block}
+svg text{font:600 13px system-ui,sans-serif;fill:var(--ink)}
+.now{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-height:64px}
+.now b{display:block}.now span{color:var(--mute)}
+</style>
+<header><h1>How a request moves through the office</h1><p>Made-up example: a customer request handled by AI and people.</p></header>
+<div class="bar" id="types"></div>
+<div class="bar"><button id="play">Pause</button><button id="step">Next handoff</button><button id="reset">Restart</button></div>
+<svg id="s" viewBox="30 30 990 640" role="img" aria-label="Isometric office with five sections"></svg>
+<div class="now" aria-live="polite"><b id="t"></b><span id="d"></span></div>
+</main>
+<script>
+// ---- Edit this part to match your own workflow ----
+const ROOMS={
+ intake:{name:"1. Intake",x:0,y:4,c:"#4a90d9",who:"person"},
+ triage:{name:"2. AI triage",x:0,y:0,c:"#8b6fd6",who:"ai"},
+ draft:{name:"3. AI drafting",x:4.6,y:0,c:"#2fa98c",who:"ai"},
+ review:{name:"4. Human review",x:9.2,y:0,c:"#e08a3c",who:"person"},
+ send:{name:"5. Delivery",x:9.2,y:4,c:"#d65c7a",who:"person"}};
+const FLOWS={
+ "Routine question":[["intake","A request arrives","Front desk logs the customer's message."],["triage","AI sorts it","It is tagged as routine and low risk."],["draft","AI writes a reply","The draft uses the help articles."],["send","Sent to customer","Low-risk replies skip human review."]],
+ "Refund request":[["intake","A request arrives","A customer asks for money back."],["triage","AI sorts it","It is flagged: involves money."],["draft","AI prepares a draft","It gathers the order history."],["review","A person decides","The reviewer approves or edits the refund."],["send","Sent to customer","The approved answer goes out."]],
+ "Sent back for rework":[["intake","A request arrives","A detailed complaint comes in."],["triage","AI sorts it","It is flagged as sensitive."],["draft","AI writes a draft","First attempt at a reply."],["review","Reviewer rejects it","The tone is wrong, so notes are added."],["draft","AI revises","The draft is rewritten using the notes."],["review","Reviewer approves","The second version passes."],["send","Sent to customer","The reply goes out."]]};
+// ----------------------------------------------------
+const NS="http://www.w3.org/2000/svg",svg=document.getElementById("s"),W=3.6,D=3.2;
+const iso=(x,y,z=0)=>[390+(x-y)*48,100+(x+y)*27-z*48];
+function el(tag,a,p=svg){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e}
+const poly=(pts,fill,p,extra={})=>el("polygon",{points:pts.map(q=>iso(...q)).join(" "),fill,...extra},p);
+function box(x,y,z,w,d,h,c,p){
+ poly([[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h]],c,p,{style:"filter:brightness(.8)"});
+ poly([[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]],c,p,{style:"filter:brightness(.65)"});
+ poly([[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]],c,p)}
+function person(x,y,c,p){const[a,b]=iso(x,y);
+ el("ellipse",{cx:a,cy:b,rx:15,ry:7,fill:"#0003"},p);
+ el("path",{d:`M${a-11} ${b-3}v-24q0-11 11-11t11 11v24z`,fill:c},p);
+ el("circle",{cx:a,cy:b-48,r:9,fill:"#c99272"},p)}
+function bot(x,y,c,p){const[a,b]=iso(x,y);
+ el("ellipse",{cx:a,cy:b,rx:15,ry:7,fill:"#0003"},p);
+ el("rect",{x:a-12,y:b-28,width:24,height:24,rx:6,fill:c},p);
+ el("rect",{x:a-14,y:b-55,width:28,height:23,rx:8,fill:"#cfd6e0"},p);
+ for(const dx of[-6,6])el("circle",{cx:a+dx,cy:b-44,r:3,fill:"#243042"},p);
+ el("line",{x1:a,y1:b-55,x2:a,y2:b-63,stroke:"#8892a0","stroke-width":2},p);
+ el("circle",{cx:a,cy:b-65,r:3.5,fill:c},p)}
+const floors={},route=el("g",{});
+for(const k in ROOMS){const r=ROOMS[k],{x,y,c}=r,g=el("g",{});svg.insertBefore(g,route);
+ poly([[x,y],[x+W,y],[x+W,y+D],[x,y+D]],"var(--floor)",g,{stroke:c,"stroke-width":2});
+ floors[k]=poly([[x,y],[x+W,y],[x+W,y+D],[x,y+D]],c,g,{opacity:.1});
+ box(x,y,0,W,.1,.8,"var(--wall)",g);box(x,y,0,.1,D,.8,"var(--wall)",g)}
+for(const k in ROOMS){const{x,y,c,who}=ROOMS[k],g=el("g",{});
+ (who=="ai"?bot:person)(x+1.3,y+.9,c,g);
+ box(x+.7,y+1.4,0,1.7,.8,.55,"#b99a74",g);
+ box(x+1.2,y+1.6,.55,.6,.08,.4,"#3b4250",g)}
+const item=el("g",{});
+el("path",{d:"M-15 -11h22l8 8v16h-30z",fill:"#ffd45c",stroke:"#6b5310","stroke-width":1.5},item);
+el("path",{d:"M-9 -3h14M-9 3h18M-9 8h12",stroke:"#6b5310","stroke-width":1.5},item);
+for(const k in ROOMS){const r=ROOMS[k],[a,b]=iso(r.x+W/2,r.y+D,0),g=el("g",{});
+ const bg=el("rect",{rx:7,fill:"var(--card)",stroke:r.c,"stroke-width":2},g);
+ const t=el("text",{x:a,y:b+4,"text-anchor":"middle"},g);t.textContent=r.name;
+ const bb=t.getBBox();bg.setAttribute("x",bb.x-9);bg.setAttribute("y",bb.y-4);bg.setAttribute("width",bb.width+18);bg.setAttribute("height",bb.height+8)}
+svg.appendChild(item);
+let flow=Object.keys(FLOWS)[1],i=0,f=1,wait=0,playing=!matchMedia("(prefers-reduced-motion:reduce)").matches,last;
+const spot=k=>[ROOMS[k].x+2.6,ROOMS[k].y+2.4];
+function path(a,b){const p=spot(a),q=spot(b);return[p,[q[0],p[1]],q]}
+function along([p,m,q],t){const l=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1]),n=l(p,m),o=l(m,q);let s=t*(n+o),a=p,b=m,len=n;if(s>n){s-=n;a=m;b=q;len=o}const u=len?s/len:1;return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]}
+function draw(){const s=FLOWS[flow],to=s[i][0],from=s[Math.max(0,i-1)][0];
+ const[x,y]=f<1?along(path(from,to),f):spot(to),[a,b]=iso(x,y,.7);
+ item.setAttribute("transform",`translate(${a} ${b-(f<1?Math.sin(f*Math.PI)*14:0)})`);
+ for(const k in floors)floors[k].setAttribute("opacity",k==to&&f>=1?.45:.1)}
+function show(){const s=FLOWS[flow];t.textContent=`Step ${i+1} of ${s.length}: ${s[i][1]}`;d.textContent=s[i][2];
+ route.innerHTML="";for(let n=1;n<s.length;n++)el("polyline",{points:path(s[n-1][0],s[n][0]).map(p=>iso(...p)).join(" "),fill:"none",stroke:n==i?"var(--ink)":"var(--mute)","stroke-width":n==i?3:1.5,"stroke-dasharray":"6 6",opacity:n==i?1:.45},route)}
+function next(){i=(i+1)%FLOWS[flow].length;f=i?0:1;wait=0;show()}
+function start(name){flow=name;i=0;f=1;wait=0;show();draw();document.querySelectorAll("#types button").forEach(b=>b.setAttribute("aria-pressed",b.textContent==flow))}
+for(const n in FLOWS){const b=document.createElement("button");b.textContent=n;b.onclick=()=>start(n);types.appendChild(b)}
+const label=()=>play.textContent=playing?"Pause":"Play";
+play.onclick=()=>{playing=!playing;label()};
+step.onclick=()=>{playing=false;label();next();f=1;draw()};
+reset.onclick=()=>start(flow);
+function tick(now){const dt=Math.min(.05,(now-(last??now))/1000);last=now;
+ if(playing){if(f<1)f=Math.min(1,f+dt/1.6);else if((wait+=dt)>2)next()}
+ draw();requestAnimationFrame(tick)}
+label();start(flow);requestAnimationFrame(tick);
+</script>
+</body>
+</html>
